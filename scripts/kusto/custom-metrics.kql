@@ -1,0 +1,14 @@
+let windowStart = ago(60m);
+customMetrics
+| where timestamp >= windowStart
+| where name startswith "order."
+| project
+    timestamp,
+    operation_Id,
+    operation_Name,
+    name,
+    value,
+    order_action = tostring(customDimensions["order.action"]),
+    order_outcome = tostring(customDimensions["order.outcome"])
+| order by timestamp desc
+| take 400

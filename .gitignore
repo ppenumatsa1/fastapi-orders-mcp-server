@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.build/
+build/
+
+# Environments
+.env
+.venv/
+venv/
+ENV/
+
+# Azure Developer CLI
+.azure/
+
+# Tooling
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors
+.vscode/
+.idea/
+
+# Docker
+*.log
+volumes/
+
+# Bicep
+#infra/bicep/*.json
