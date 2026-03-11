@@ -11,6 +11,7 @@ from app.core.exceptions import AppError
 from app.core.logging.logger import get_logger
 from app.core.middleware.correlation import CorrelationIdMiddleware
 from app.core.observability.telemetry import instrument_app, setup_telemetry
+from app.transports.mcp import get_mcp_asgi_app
 
 settings = get_settings()
 logger = get_logger("order_api.app")
@@ -18,7 +19,12 @@ logger = get_logger("order_api.app")
 # Initialize telemetry before creating the app
 setup_telemetry()
 
-app = FastAPI(title=settings.app_name, debug=settings.app_debug)
+mcp_asgi_app = get_mcp_asgi_app()
+app = FastAPI(
+    title=settings.app_name,
+    debug=settings.app_debug,
+    lifespan=mcp_asgi_app.lifespan,
+)
 
 
 def _configure_exception_handlers(fastapi_app: FastAPI) -> None:
@@ -82,6 +88,9 @@ instrument_app(app)
 api_router = APIRouter()
 api_router.include_router(orders_router.router, prefix="/orders", tags=["orders"])
 app.include_router(api_router, prefix=settings.api_prefix)
+
+# Mount MCP server under /mcp while preserving existing REST API routes.
+app.mount("/mcp", mcp_asgi_app)
 
 
 @app.get("/health", tags=["health"])

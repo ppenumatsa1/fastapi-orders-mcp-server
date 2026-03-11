@@ -109,3 +109,55 @@
 - Quality gates currently pass:
   - `./scripts/lint.sh`
   - `pytest -q` (`24` tests)
+
+## 9) MCP endpoint behavior with plain curl can look like a failure
+
+- Symptom:
+  - `curl http://localhost:8000/mcp/` returned `406 Not Acceptable`.
+- Root cause:
+  - MCP HTTP endpoint requires protocol-appropriate request/accept headers and JSON-RPC payloads; plain browser/curl GET is not a valid MCP interaction.
+- Fix:
+  - Verified with MCP-aware clients:
+    - `fastmcp.client.Client("http://127.0.0.1:8000/mcp/")`
+    - MCP Inspector CLI commands (`tools/list`, `prompts/list`, `resources/templates/list`).
+- Learning:
+  - Treat `406` on raw HTTP probes as expected for MCP endpoints; validate with MCP clients, not generic curl checks.
+
+## 10) Docker image rebuild required after adding MCP dependencies
+
+- Symptom:
+  - API container crashed with `ModuleNotFoundError: No module named 'fastmcp'` after MCP code changes.
+- Root cause:
+  - Compose container was running an older image built before dependency updates.
+- Fix:
+  - Rebuilt and recreated with `make up-build`.
+- Learning:
+  - Any dependency addition in `pyproject.toml` must be followed by container rebuild in compose-first workflows.
+
+## 11) FastMCP introduced dependency pin conflicts in container build
+
+- Symptom:
+  - `make up-build` failed with pip resolution errors.
+- Root cause:
+  - Pinned versions were incompatible with FastMCP transitive requirements:
+    - `python-dotenv==1.0.1` conflicted with FastMCP (`>=1.1.0`).
+    - `pydantic-settings==2.3.4` conflicted with MCP SDK (`>=2.5.2`).
+- Fix:
+  - Updated pins in `pyproject.toml`:
+    - `python-dotenv==1.2.2`
+    - `pydantic-settings==2.13.1`
+  - Re-ran editable install and rebuilt container image.
+- Learning:
+  - When introducing framework-level dependencies (like FastMCP), run both local and containerized dependency resolution checks before assuming runtime readiness.
+
+## 12) Azure MCP verification failed with 401 despite valid token
+
+- Symptom:
+  - `./scripts/verify_deployment.sh --base-url <aca-url>` passed REST checks but failed MCP check with `401 Unauthorized` from `/mcp/`.
+- Root cause:
+  - In this FastMCP client version, passing `auth="Bearer <token>"` did not reliably inject the HTTP `Authorization` header for streamable HTTP in this flow.
+- Fix:
+  - Updated `scripts/verify_deployment.sh` MCP test block to use an explicit `httpx.Auth` implementation that sets `Authorization: Bearer <token>` on each request.
+  - Re-ran verification against Azure endpoint; all 5 tests passed including MCP tool/resource/prompt checks.
+- Learning:
+  - For authenticated MCP validation in automation, prefer explicit header injection (`httpx.Auth`) over auth-string shortcuts.

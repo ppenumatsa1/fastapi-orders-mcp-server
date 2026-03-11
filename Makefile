@@ -3,7 +3,7 @@ COMPOSE ?= docker compose
 COMPOSE_FILE ?= docker-compose.yml
 PYTHON ?= python3
 
-.PHONY: help setup deps precommit migrate seed up up-build down lint format test
+.PHONY: help setup deps precommit migrate seed up up-build down lint format test mcp-run mcp-test
 
 help: ## Display available targets
 	@grep -E '^[a-zA-Z_-]+:.*##' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -52,3 +52,9 @@ format: ## Run isort followed by Black
 
 test: ## Execute pytest suite
 	./scripts/test.sh
+
+mcp-run: ## Run the API app with mounted MCP endpoint
+	$(PYTHON) -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+mcp-test: ## Run MCP-specific tests
+	$(PYTHON) -m pytest tests/test_mcp_auth.py tests/test_mcp_orders.py

@@ -203,6 +203,7 @@ if [ "$CHECK_TELEMETRY" = "true" ]; then
 fi
 
 AUTHORIZATION_HEADER=""
+ACCESS_TOKEN=""
 if [ "$REQUIRE_AUTH" = "true" ]; then
   TOKEN_RESPONSE=$(curl -s -X POST \
     "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/token" \
@@ -231,7 +232,7 @@ curl_with_auth() {
 }
 
 # Test 1: Health check
-echo "✓ Test 1/4: Health endpoint"
+echo "✓ Test 1/5: Health endpoint"
 HEALTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/health" || echo "000")
 if [ "$HEALTH_STATUS" = "200" ]; then
   echo "  ✅ Health check passed (HTTP 200)"
@@ -242,7 +243,7 @@ fi
 echo ""
 
 # Test 2: List orders (verify seeded data)
-echo "✓ Test 2/4: List orders (verify seeding)"
+echo "✓ Test 2/5: List orders (verify seeding)"
 ORDERS_RESPONSE=$(curl_with_auth -s "$BASE_URL/api/v1/orders/?limit=3&offset=0")
 ORDER_COUNT=$(echo "$ORDERS_RESPONSE" | jq '.items | length' 2>/dev/null || echo "0")
 TOTAL_COUNT=$(echo "$ORDERS_RESPONSE" | jq '.total' 2>/dev/null || echo "0")
@@ -255,7 +256,7 @@ fi
 echo ""
 
 # Test 3: Create a new order
-echo "✓ Test 3/4: Create new order (verify write)"
+echo "✓ Test 3/5: Create new order (verify write)"
 NEW_ORDER=$(cat <<EOF
 {
   "customer_email": "verify@example.com",
@@ -294,7 +295,7 @@ fi
 echo ""
 
 # Test 4: Retrieve the created order
-echo "✓ Test 4/4: Retrieve created order (verify read after write)"
+echo "✓ Test 4/5: Retrieve created order (verify read after write)"
 RETRIEVE_RESPONSE=$(curl_with_auth -s "$BASE_URL/api/v1/orders/$CREATED_ID")
 RETRIEVED_ID=$(echo "$RETRIEVE_RESPONSE" | jq -r '.id' 2>/dev/null || echo "null")
 if [ "$RETRIEVED_ID" = "$CREATED_ID" ]; then
@@ -302,6 +303,80 @@ if [ "$RETRIEVED_ID" = "$CREATED_ID" ]; then
   echo "$RETRIEVE_RESPONSE" | jq -r '"     Order: \(.order_number)\n     Status: \(.status)\n     Created: \(.created_at)"' 2>/dev/null
 else
   echo "  ❌ Failed to retrieve order $CREATED_ID"
+  exit 1
+fi
+echo ""
+
+# Test 5: MCP endpoint verification
+echo "✓ Test 5/5: MCP endpoint (tools/resources/prompts + tool call)"
+MCP_URL="${BASE_URL%/}/mcp/"
+MCP_RESULT=$(VERIFY_MCP_URL="$MCP_URL" VERIFY_MCP_TOKEN="$ACCESS_TOKEN" python3 - <<'PY'
+import asyncio
+import json
+import os
+
+import httpx
+from fastmcp.client import Client
+
+
+async def main() -> None:
+  mcp_url = os.environ["VERIFY_MCP_URL"]
+  token = os.environ.get("VERIFY_MCP_TOKEN", "").strip()
+
+  class BearerAuth(httpx.Auth):
+    def auth_flow(self, request):
+      if token:
+        request.headers["Authorization"] = f"Bearer {token}"
+      yield request
+
+  auth = BearerAuth() if token else None
+
+  async with Client(mcp_url, auth=auth) as client:
+    tools = await client.list_tools()
+    tool_names = [tool.name for tool in tools]
+    if "orders_list" not in tool_names or "orders_get" not in tool_names:
+      raise RuntimeError(f"Unexpected tools exposed: {tool_names}")
+
+    prompts = await client.list_prompts()
+    prompt_names = [prompt.name for prompt in prompts]
+    if "orders_read_workflow" not in prompt_names:
+      raise RuntimeError(f"Unexpected prompts exposed: {prompt_names}")
+
+    templates = await client.list_resource_templates()
+    template_names = [template.name for template in templates]
+    if "order_resource" not in template_names:
+      raise RuntimeError(
+        f"Unexpected resource templates exposed: {template_names}"
+      )
+
+    list_result = await client.call_tool(
+      "orders_list",
+      {"limit": 1, "offset": 0},
+    )
+    if list_result.is_error:
+      raise RuntimeError("orders_list MCP tool returned error")
+
+    print(
+      json.dumps(
+        {
+          "tools": tool_names,
+          "prompts": prompt_names,
+          "resources": template_names,
+          "total": list_result.data.get("total", 0),
+        }
+      )
+    )
+
+
+asyncio.run(main())
+PY
+)
+
+if [ -n "$MCP_RESULT" ]; then
+  echo "  ✅ MCP endpoint responded successfully"
+  echo "$MCP_RESULT" | jq -r '"     Tools: \(.tools | join(", "))\n     Prompts: \(.prompts | join(", "))\n     Resources: \(.resources | join(", "))\n     orders_list.total: \(.total)"'
+else
+  echo "  ❌ MCP verification failed"
   exit 1
 fi
 echo ""

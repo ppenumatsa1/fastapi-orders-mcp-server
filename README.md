@@ -53,14 +53,14 @@ Environment flags worth tweaking while developing:
 
 ## Common Make Targets
 
-| Target                  | Purpose                                                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| Target                  | Purpose                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
 | `make setup`            | Installs Python deps, installs `pre-commit`, applies Alembic migrations, seeds sample ORDER rows. |
-| `make up` / `make down` | Starts or stops the Docker Compose stack (API + PostgreSQL).                                     |
-| `make up-build`         | Rebuilds Docker images (e.g., after dependency changes) before starting the stack.               |
-| `make lint`             | Runs `ruff check` via `scripts/lint.sh`.                                                         |
-| `make format`           | Runs `isort` and `black` through `scripts/format.sh`.                                            |
-| `make test`             | Executes `pytest` by delegating to `scripts/test.sh`.                                            |
+| `make up` / `make down` | Starts or stops the Docker Compose stack (API + PostgreSQL).                                      |
+| `make up-build`         | Rebuilds Docker images (e.g., after dependency changes) before starting the stack.                |
+| `make lint`             | Runs `ruff check` via `scripts/lint.sh`.                                                          |
+| `make format`           | Runs `isort` and `black` through `scripts/format.sh`.                                             |
+| `make test`             | Executes `pytest` by delegating to `scripts/test.sh`.                                             |
 
 Run `make help` to see the latest list as new automation hooks are added.
 
@@ -70,6 +70,8 @@ Run `make help` to see the latest list as new automation hooks are added.
 - Error response envelope and examples: [docs/guides/error-contract.md](docs/guides/error-contract.md)
 - Entra auth setup and verification modes: [docs/guides/auth-setup.md](docs/guides/auth-setup.md)
 - Observability validation and KQL workflow: [docs/guides/observability-validation.md](docs/guides/observability-validation.md)
+- MCP transport architecture and runtime flow: [app/transports/mcp/README.md](app/transports/mcp/README.md)
+- MCP Inspector local validation guide: [docs/guides/mcp-inspector-setup.md](docs/guides/mcp-inspector-setup.md)
 
 ## Azure Deployment (azd)
 
