@@ -10,14 +10,20 @@ This guide documents how to validate end-to-end telemetry in Azure Application I
 
 ## 1. Generate Fresh Telemetry
 
-Run the Azure smoke test to create a predictable request flow:
+Run the Azure smoke test to create a predictable request flow (REST + MCP):
 
 ```bash
 source .venv/bin/activate
 ./scripts/verify_deployment.sh --env azure
 ```
 
-This produces health, list, create, and get requests and triggers business telemetry in service code.
+This produces health, list, create, and get requests, plus MCP catalog and tool-call validation (`orders_list`) and triggers business telemetry in service code.
+
+After deploy and smoke traffic, wait briefly for ingestion:
+
+```bash
+sleep 30
+```
 
 ## 2. Run Full KQL Observability Suite
 
@@ -40,6 +46,8 @@ Expected success message:
 ```text
 Validation passed.
 ```
+
+If validation fails immediately after deployment, wait 30-90 seconds and rerun the suite once before declaring failure.
 
 ## 3. Run Per-Operation Timeline Query
 
@@ -64,13 +72,13 @@ This query shows a chronological union of:
 
 ## Verified Example (March 7, 2026)
 
-A `GET /api/v1/orders/{order_id}` operation showed:
+A `GET /api/v1/orders/by-number/{order_number}` operation showed:
 
 1. request row with `resultCode=200`
 2. DB dependency (`connect`)
 3. structured traces (`Get order ...`)
-4. business trace (`order.get.completed`)
-5. matching `customEvent` (`order.get.completed`, with `order.action` and `order.id`)
+4. business trace (`order.get_by_number.completed`)
+5. matching `customEvent` (`order.get_by_number.completed`, with `order.action` and `order.number`)
 6. `POST /v2/track` dependency to App Insights ingestion endpoint
 
 ## Notes On Correlation

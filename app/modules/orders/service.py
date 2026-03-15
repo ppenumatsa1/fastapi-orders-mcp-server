@@ -72,6 +72,37 @@ class OrderService:
         )
         return OrderRead.model_validate(order)
 
+    async def get_order_by_number(self, order_number: str) -> OrderRead:
+        normalized_order_number = order_number.strip().upper()
+        started = perf_counter()
+        order = await self.repository.get_by_order_number(normalized_order_number)
+        if not order:
+            duration_ms = (perf_counter() - started) * 1000
+            record_order_operation_metric(
+                action="get_by_number", outcome="not_found", duration_ms=duration_ms
+            )
+            emit_business_event(
+                "order.get_by_number.not_found",
+                {
+                    "order.action": "get_by_number",
+                    "order.number": normalized_order_number,
+                },
+            )
+            raise NotFoundError("Order not found")
+
+        duration_ms = (perf_counter() - started) * 1000
+        record_order_operation_metric(
+            action="get_by_number", outcome="success", duration_ms=duration_ms
+        )
+        emit_business_event(
+            "order.get_by_number.completed",
+            {
+                "order.action": "get_by_number",
+                "order.number": normalized_order_number,
+            },
+        )
+        return OrderRead.model_validate(order)
+
     async def create_order(self, payload: OrderCreate) -> OrderRead:
         started = perf_counter()
         order = await self.repository.create(

@@ -48,6 +48,15 @@ class OrderRepository:
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_by_order_number(self, order_number: str) -> Order | None:
+        stmt = (
+            select(Order)
+            .where(Order.order_number == order_number)
+            .options(selectinload(Order.items))
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
+
     def _money(self, value: Decimal) -> Decimal:
         return value.quantize(_MONEY_QUANT)
 

@@ -56,16 +56,20 @@ async def list_orders(
 
 
 @router.get(
-    "/{order_id}",
+    "/by-number/{order_number}",
     response_model=OrderRead,
     dependencies=[Depends(require_roles(ORDER_READ_ROLE))],
 )
-async def get_order(order_id: int, service: OrderServiceDep, request: Request):
+async def get_order_by_number(
+    order_number: str,
+    service: OrderServiceDep,
+    request: Request,
+):
     logger.info(
-        "Get order request",
-        extra={"order_id": order_id, "path": request.url.path},
+        "Get order by number request",
+        extra={"order_number": order_number, "path": request.url.path},
     )
-    order = await service.get_order(order_id)
+    order = await service.get_order_by_number(order_number)
     return to_api_read(order)
 
 

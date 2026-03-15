@@ -45,7 +45,7 @@ For project-wide setup and deployment details, see the main guide: [README.md](.
             +---------------+          +----------------+           +----------------+
             | MCP Tools     |          | MCP Resources  |           | MCP Prompts    |
             | orders_list   |          | orders://...   |           | guidance       |
-            | orders_get    |          | snapshots      |           | text           |
+            | orders_get_by_number |   | snapshots      |           | text           |
             +---------------+          +----------------+           +----------------+
                     |                           |                           |
                     +-------------+-------------+---------------------------+

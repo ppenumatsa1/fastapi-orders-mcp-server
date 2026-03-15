@@ -42,22 +42,22 @@ def register_order_tools(mcp: FastMCP) -> None:
         return await map_tool_errors(_operation)
 
     @mcp.tool(
-        name="orders_get",
-        description="Get a single order by ID.",
+        name="orders_get_by_number",
+        description="Get a single order by order number.",
         tags={"orders", "read"},
         auth=require_mcp_roles(ORDER_READ_ROLE),
     )
-    async def orders_get(order_id: int) -> dict[str, object]:
+    async def orders_get_by_number(order_number: str) -> dict[str, object]:
         async def _operation() -> dict[str, object]:
             async with async_session_factory() as session:
                 service = OrderService(session)
-                order = await service.get_order(order_id)
+                order = await service.get_order_by_number(order_number)
                 emit_business_event(
-                    "mcp.orders_get.completed",
+                    "mcp.orders_get_by_number.completed",
                     {
                         "mcp.component": "tool",
-                        "order.action": "get",
-                        "order.id": order_id,
+                        "order.action": "get_by_number",
+                        "order.number": order_number,
                     },
                 )
                 return to_order_read_payload(order)

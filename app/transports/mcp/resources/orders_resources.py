@@ -20,23 +20,23 @@ def register_order_resources(mcp: FastMCP) -> None:
     """Register read-only order resources."""
 
     @mcp.resource(
-        "orders://{order_id}",
-        name="order_resource",
-        description="Read-only snapshot of an order by ID.",
+        "orders://number/{order_number}",
+        name="order_by_number_resource",
+        description="Read-only snapshot of an order by order number.",
         tags={"orders", "read"},
         auth=require_mcp_roles(ORDER_READ_ROLE),
     )
-    async def order_resource(order_id: int) -> str:
+    async def order_by_number_resource(order_number: str) -> str:
         async def _operation() -> str:
             async with async_session_factory() as session:
                 service = OrderService(session)
-                order = await service.get_order(order_id)
+                order = await service.get_order_by_number(order_number)
                 emit_business_event(
-                    "mcp.order_resource.read",
+                    "mcp.order_by_number_resource.read",
                     {
                         "mcp.component": "resource",
-                        "order.action": "get",
-                        "order.id": order_id,
+                        "order.action": "get_by_number",
+                        "order.number": order_number,
                     },
                 )
                 return json.dumps(to_order_read_payload(order))

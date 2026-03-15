@@ -35,7 +35,7 @@ async def test_mcp_tools_resources_and_prompts(
         },
     )
     assert create_response.status_code == 201
-    order_id = create_response.json()["id"]
+    order_number = create_response.json()["order_number"]
 
     # Disable auth checks for in-memory MCP client testing.
     monkeypatch.setattr(
@@ -60,7 +60,7 @@ async def test_mcp_tools_resources_and_prompts(
         tools = await mcp_client.list_tools()
         tool_names = {tool.name for tool in tools}
         assert "orders_list" in tool_names
-        assert "orders_get" in tool_names
+        assert "orders_get_by_number" in tool_names
 
         list_result = await mcp_client.call_tool(
             "orders_list",
@@ -70,18 +70,20 @@ async def test_mcp_tools_resources_and_prompts(
         assert list_result.data["total"] >= 1
 
         get_result = await mcp_client.call_tool(
-            "orders_get",
-            {"order_id": order_id},
+            "orders_get_by_number",
+            {"order_number": order_number},
         )
         assert get_result.is_error is False
-        assert get_result.data["id"] == order_id
+        assert get_result.data["order_number"] == order_number
 
         resource_templates = await mcp_client.list_resource_templates()
         resource_names = {resource.name for resource in resource_templates}
-        assert "order_resource" in resource_names
+        assert "order_by_number_resource" in resource_names
         assert "orders_list_resource" in resource_names
 
-        order_resource = await mcp_client.read_resource(f"orders://{order_id}")
+        order_resource = await mcp_client.read_resource(
+            f"orders://number/{order_number}"
+        )
         assert order_resource
 
         prompts = await mcp_client.list_prompts()

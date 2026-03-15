@@ -285,8 +285,10 @@ CREATE_RESPONSE=$(curl_with_auth -s -X POST "$BASE_URL/api/v1/orders/" \
   -d "$NEW_ORDER")
 
 CREATED_ID=$(echo "$CREATE_RESPONSE" | jq -r '.id' 2>/dev/null || echo "null")
-if [ "$CREATED_ID" != "null" ] && [ -n "$CREATED_ID" ]; then
+CREATED_ORDER_NUMBER=$(echo "$CREATE_RESPONSE" | jq -r '.order_number' 2>/dev/null || echo "null")
+if [ "$CREATED_ID" != "null" ] && [ -n "$CREATED_ID" ] && [ "$CREATED_ORDER_NUMBER" != "null" ] && [ -n "$CREATED_ORDER_NUMBER" ]; then
   echo "  ✅ Created order with ID: $CREATED_ID"
+  echo "     Order number: $CREATED_ORDER_NUMBER"
 else
   echo "  ❌ Failed to create order"
   echo "  Response: $CREATE_RESPONSE"
@@ -296,13 +298,13 @@ echo ""
 
 # Test 4: Retrieve the created order
 echo "✓ Test 4/5: Retrieve created order (verify read after write)"
-RETRIEVE_RESPONSE=$(curl_with_auth -s "$BASE_URL/api/v1/orders/$CREATED_ID")
-RETRIEVED_ID=$(echo "$RETRIEVE_RESPONSE" | jq -r '.id' 2>/dev/null || echo "null")
-if [ "$RETRIEVED_ID" = "$CREATED_ID" ]; then
-  echo "  ✅ Successfully retrieved order $CREATED_ID"
+RETRIEVE_RESPONSE=$(curl_with_auth -s "$BASE_URL/api/v1/orders/by-number/$CREATED_ORDER_NUMBER")
+RETRIEVED_ORDER_NUMBER=$(echo "$RETRIEVE_RESPONSE" | jq -r '.order_number' 2>/dev/null || echo "null")
+if [ "$RETRIEVED_ORDER_NUMBER" = "$CREATED_ORDER_NUMBER" ]; then
+  echo "  ✅ Successfully retrieved order $CREATED_ORDER_NUMBER"
   echo "$RETRIEVE_RESPONSE" | jq -r '"     Order: \(.order_number)\n     Status: \(.status)\n     Created: \(.created_at)"' 2>/dev/null
 else
-  echo "  ❌ Failed to retrieve order $CREATED_ID"
+  echo "  ❌ Failed to retrieve order $CREATED_ORDER_NUMBER"
   exit 1
 fi
 echo ""
@@ -334,7 +336,7 @@ async def main() -> None:
   async with Client(mcp_url, auth=auth) as client:
     tools = await client.list_tools()
     tool_names = [tool.name for tool in tools]
-    if "orders_list" not in tool_names or "orders_get" not in tool_names:
+    if "orders_list" not in tool_names or "orders_get_by_number" not in tool_names:
       raise RuntimeError(f"Unexpected tools exposed: {tool_names}")
 
     prompts = await client.list_prompts()
@@ -344,7 +346,7 @@ async def main() -> None:
 
     templates = await client.list_resource_templates()
     template_names = [template.name for template in templates]
-    if "order_resource" not in template_names:
+    if "order_by_number_resource" not in template_names:
       raise RuntimeError(
         f"Unexpected resource templates exposed: {template_names}"
       )

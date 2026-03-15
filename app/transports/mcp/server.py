@@ -24,8 +24,8 @@ def get_mcp_server() -> FastMCP:
     mcp = FastMCP(
         name=f"{settings.app_name}-mcp",
         instructions=(
-            "Read-only Orders MCP server. Use orders_list and orders_get to retrieve "
-            "order snapshots and details."
+            "Read-only Orders MCP server. Use orders_list and orders_get_by_number "
+            "to retrieve order snapshots and details."
         ),
         middleware=[AuthMiddleware(auth=require_authenticated_mcp_request)],
     )

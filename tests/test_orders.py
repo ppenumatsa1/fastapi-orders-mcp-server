@@ -70,20 +70,20 @@ async def test_list_orders(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_get_order_by_id(client: AsyncClient):
+async def test_get_order_by_number(client: AsyncClient):
     created = (await client.post(f"{API_PREFIX}/orders/", json=_order_payload())).json()
-    order_id = created["id"]
+    order_number = created["order_number"]
 
-    response = await client.get(f"{API_PREFIX}/orders/{order_id}")
+    response = await client.get(f"{API_PREFIX}/orders/by-number/{order_number}")
     assert response.status_code == 200
     data = response.json()
-    assert data["id"] == order_id
+    assert data["order_number"] == order_number
     assert data["items"][0]["sku"] == "SKU-1"
 
 
 @pytest.mark.asyncio
 async def test_get_order_not_found(client: AsyncClient):
-    response = await client.get(f"{API_PREFIX}/orders/99999")
+    response = await client.get(f"{API_PREFIX}/orders/by-number/ORD-DOES-NOT-EXIST")
     assert response.status_code == 404
 
 
@@ -143,11 +143,12 @@ async def test_update_locked_order_only_allows_notes(client: AsyncClient):
 async def test_delete_order(client: AsyncClient):
     created = (await client.post(f"{API_PREFIX}/orders/", json=_order_payload())).json()
     order_id = created["id"]
+    order_number = created["order_number"]
 
     response = await client.delete(f"{API_PREFIX}/orders/{order_id}")
     assert response.status_code == 204
 
-    follow_up = await client.get(f"{API_PREFIX}/orders/{order_id}")
+    follow_up = await client.get(f"{API_PREFIX}/orders/by-number/{order_number}")
     assert follow_up.status_code == 404
 
 

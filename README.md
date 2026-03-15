@@ -17,6 +17,7 @@ Provide a reference-grade ORDER management API that demonstrates FastAPI best pr
 - Configurable via `.env`, adhering to `pydantic-settings` and Twelve-Factor conventions.
 - Docker Compose stack (FastAPI + PostgreSQL) for local development.
 - Pytest-based async test suites exercising the full stack through HTTPX clients.
+- Modular FastMCP transport mounted at `/mcp` with read-only Orders tools/resources/prompts and existing Entra role-based auth reuse.
 
 ## Local Development (Docker Compose)
 
@@ -61,6 +62,8 @@ Environment flags worth tweaking while developing:
 | `make lint`             | Runs `ruff check` via `scripts/lint.sh`.                                                          |
 | `make format`           | Runs `isort` and `black` through `scripts/format.sh`.                                             |
 | `make test`             | Executes `pytest` by delegating to `scripts/test.sh`.                                             |
+| `make mcp-run`          | Runs FastAPI with mounted MCP endpoint at `/mcp`.                                                 |
+| `make mcp-test`         | Runs MCP-focused integration tests.                                                               |
 
 Run `make help` to see the latest list as new automation hooks are added.
 
@@ -108,11 +111,6 @@ python3 -m venv .venv   # or: py -3 -m venv .venv (Windows)
 source .venv/bin/activate  # or: .\.venv\Scripts\Activate.ps1 (Windows)
 pip install .[dev]
 azd env new <env-name>
-
-azd env new <env-name>
-
-azd provision --preview
-
 azd provision --preview
 azd up                  # provision + deploy + run migrations + seed
 # subsequent deploys
@@ -137,11 +135,30 @@ Also ensure Docker is installed/running before `azd provision --preview` or `azd
 
 Runs automated tests to verify health, DB reads, and writes. The script defaults to local mode; Azure mode requires `CONTAINER_APP_FQDN` (or an azd env with that value) unless `--base-url` is provided.
 
+The verification suite now includes MCP endpoint checks in addition to REST API checks:
+
+- MCP tool catalog (`orders_list`, `orders_get_by_number`)
+- MCP prompt catalog (`orders_read_workflow`)
+- MCP resource templates (`order_by_number_resource`, `orders_list_resource`)
+- MCP tool invocation (`orders_list`)
+
 Config resolution behavior:
 
 - `--base-url` or `--env azure` defaults to auth on and telemetry-check mode on.
 - Local target defaults to auth off and telemetry-check mode off.
 - For auth inputs, precedence is: CLI args -> environment vars -> `azd env` values.
+
+Recommended post-deploy validation sequence:
+
+```bash
+azd provision --preview
+azd provision
+azd deploy
+sleep 30
+./scripts/verify_deployment.sh --base-url https://<your-aca-fqdn>
+sleep 30
+./scripts/kusto/run-observability-suite.sh
+```
 
 **Note:** On first run, `azd up` will interactively prompt you to:
 
